@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN"> <!-- 声明这是 HTML5 文档，语言为简体中文 -->
+<head>
+    <meta charset="UTF-8">   <!-- 字符编码：UTF-8，保证中文不乱码 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">   <!-- 移动端适配：宽度=设备宽度，初始缩放1 -->
+    <title>✨ 智能图书借阅小助手</title>   <!-- 浏览器标签页标题 -->
+    <style>   <!-- 开始：CSS 内部样式表 -->
+    * { margin:0; padding:0; box-sizing:border-box; }
+    html,body{ height:100%; }   
+
+    /* ====== 主题变量（换肤核心）====== */
+    /* body 上定义 CSS 变量，供全页复用的主题色；换 data-theme 属性即可整体换肤 */
+        body{ --bg1:#05020f; --bg2:#12002e; --bg3:#020617; --orb1:#7c3aed; --orb2:#06b6d4; --orb3:#ec4899;
+            --card:rgba(20,12,50,.55); --border:rgba(255,255,255,.18); --prime:#7c3aed; --prime2:#06b6d4; --prime3:#ec4899;
+            --txt:#fff; --txt2:#cfc9f0; }
+        body[data-theme="ocean"]{ --bg1:#03111f; --bg2:#042a44; --bg3:#020617; --orb1:#0ea5e9; --orb2:#22d3ee; --orb3:#3b82f6;
+            --card:rgba(10,25,47,.55); --prime:#0ea5e9; --prime2:#22d3ee; --prime3:#6366f1; }
+        body[data-theme="sakura"]{ --bg1:#2a0f2e; --bg2:#551c3a; --bg3:#1c0a22; --orb1:#f9a8d4; --orb2:#f471b5; --orb3:#fb7185;
+            --card:rgba(50,20,45,.55); --prime:#ec4899; --prime2:#f472b6; --prime3:#f97316; }
+        body[data-theme="forest"]{ --bg1:#04150e; --bg2:#0a3419; --bg3:#06180f; --orb1:#22c55e; --orb2:#4ade80; --orb3:#10b981;
+            --card:rgba(12,36,24,.55); --prime:#22c55e; --prime2:#4ade80; --prime3:#059669; }
+
+        body{ font-family:"Microsoft YaHei","PingFang SC",sans-serif; height:100vh; display:flex; justify-content:center; align-items:center; overflow:hidden;
+            background:radial-gradient(1200px 800px at 20% 20%,var(--orb1) 0%,transparent 50%),
+            radial-gradient(1000px 700px at 80% 10%,var(--prime) 0%,transparent 50%),
+            radial-gradient(1200px 900px at 50% 100%,var(--orb3) 0%,transparent 55%),
+            linear-gradient(160deg,var(--bg1),var(--bg2) 45%,var(--bg3)); position:relative; transition:background .6s; }
+
+        /* 背景层 */
+        #bgVideo{ position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; display:none; }
+        #bgVideo.on{ display:block; }
+        .videoShade{ position:fixed; inset:0; background:rgba(5,5,20,.0); z-index:1; pointer-events:none; }
+        #stars{ position:fixed; inset:0; z-index:1; pointer-events:none; }
+        .orb{ position:absolute; border-radius:50%; filter:blur(60px); opacity:.5; z-index:1; animation:float 12s ease-in-out infinite; background:var(--orb1) }
+        .orb.b1{ width:220px;height:220px; top:12%; left:8%; background:radial-gradient(circle,var(--orb1),transparent); }
+        .orb.b2{ width:260px;height:260px; bottom:15%; right:10%; animation-delay:-4s; background:radial-gradient(circle,var(--orb2),transparent); }
+        .orb.b3{ width:180px;height:180px; top:45%; left:55%; animation-delay:-8s; background:radial-gradient(circle,var(--orb3),transparent); }
+        @keyframes float{ 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(30px,-40px) scale(1.2)} }
+
+        .app{ position:relative; z-index:2; width:1060px; max-width:98vw; height:700px; max-height:94vh; display:flex; border-radius:26px; overflow:hidden;
+            background:var(--card); backdrop-filter:blur(22px) saturate(160%); border:1px solid var(--border);
+            box-shadow:0 40px 120px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.15); animation:cardIn .8s cubic-bezier(.2,.9,.3,1.2); }
+        @keyframes cardIn{ from{opacity:0; transform:translateY(40px) scale(.96)} to{opacity:1; transform:none} }
+
+        .sidebar{ width:250px; background:rgba(255,255,255,.04); display:flex; flex-direction:column; border-right:1px solid rgba(255,255,255,.1); backdrop-filter:blur(8px); }
+        .sidebar .top{ padding:18px 16px; border-bottom:1px solid rgba(255,255,255,.08); }
+        .sidebar .top h2{ font-size:15px; color:#e9e4ff; letter-spacing:1px; }
+        .new-btn{ width:100%; margin-top:14px; padding:10px; border:none; border-radius:14px; cursor:pointer; font-size:13px; font-weight:600; color:#fff; letter-spacing:2px;
+            background:linear-gradient(135deg,var(--prime),var(--prime2),var(--prime3)); background-size:220% 220%; animation:gradMove 6s ease infinite; box-shadow:0 8px 24px rgba(124,58,237,.45); transition:transform .2s; }
+        .new-btn:hover{ transform:translateY(-2px) scale(1.03); }
+        @keyframes gradMove{ 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+        .session-list{ flex:1; overflow-y:auto; padding:10px; }
+        .session-list::-webkit-scrollbar{ width:5px } .session-list::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.2); border-radius:5px }
+        .session-item{ padding:11px 13px; border-radius:12px; cursor:pointer; margin-bottom:6px; font-size:13px; color:#cfc9f0; display:flex; justify-content:space-between; align-items:center; border:1px solid transparent; transition:.25s; }
+        .session-item:hover{ background:var(--prime); color:#fff; transform:translateX(3px); }
+        .session-item.active{ background:linear-gradient(135deg,var(--prime),var(--prime2)); color:#fff; border-color:rgba(255,255,255,.2); box-shadow:0 4px 16px rgba(124,58,237,.25); }
+        .session-item .title{ flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .session-item .del{ display:none; border:none; background:rgba(255,255,255,.12); color:#ff7b9c; cursor:pointer; font-size:13px; margin-left:6px; border-radius:6px; width:20px;height:20px; }
+        .session-item:hover .del{ display:inline; }
+        .sidebar .hint{ padding:14px; font-size:11px; color:#8f86c0; border-top:1px solid rgba(255,255,255,.08); line-height:1.7; }
+
+        /* 换肤按钮 */
+        .theme-btn{ margin:10px 14px; padding:10px; border:1px solid rgba(255,255,255,.15); border-radius:12px; cursor:pointer; font-size:12px; color:#e9e4ff; background:rgba(255,255,255,.06); transition:.25s; }
+        .theme-btn:hover{ background:rgba(255,255,255,.14); transform:translateY(-2px); }
+
+        .main{ flex:1; display:flex; flex-direction:column; min-width:0; }
+        .chat-header{ padding:16px 22px; border-bottom:1px solid rgba(255,255,255,.1); display:flex; justify-content:space-between; align-items:center; }
+        .chat-header h1{ font-size:18px; color:#fff; letter-spacing:1px; background:linear-gradient(90deg,var(--prime),var(--prime2),var(--prime3)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; animation:shimmer 5s linear infinite; background-size:200% 100%; }
+        @keyframes shimmer{ 0%{background-position:0% 50%} 100%{background-position:200% 50%} }
+        .status{ font-size:11px; color:#34d399; background:rgba(52,211,153,.12); padding:5px 14px; border-radius:20px; border:1px solid rgba(52,211,153,.4); display:flex; align-items:center; gap:6px; }
+        .status::before{ content:''; width:7px;height:7px;border-radius:50%;background:#34d399; animation:pulse2 1.4s infinite; }
+        @keyframes pulse2{ 0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,.6)} 50%{box-shadow:0 0 0 6px rgba(52,211,153,0)} }
+        .chat-body{ flex:1; overflow-y:auto; padding:20px; position:relative; }
+        .chat-body::-webkit-scrollbar{ width:6px } .chat-body::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.18); border-radius:6px }
+        .msg{ display:flex; margin-bottom:18px; align-items:flex-end; animation:msgIn .4s cubic-bezier(.2,.9,.3,1.1); }
+        @keyframes msgIn{ from{opacity:0; transform:translateY(20px) scale(.94)} to{opacity:1; transform:none} }
+        .msg .avatar{ width:38px; height:38px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-size:18px; position:relative; box-shadow:0 0 20px rgba(255,255,255,.2); animation:avatarFlex 3s ease-in-out infinite; }
+        @keyframes avatarFlex{ 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
+        .msg.bot .avatar{ background:linear-gradient(135deg,var(--prime),var(--prime2)); margin-right:12px; }
+        .msg.user .avatar{ background:linear-gradient(135deg,#22c55e,#14b8a6); margin-left:12px; }
+        .msg .col{ max-width:74%; }
+        .msg.user .col{ margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; }
+        .msg.bot .col{ margin-right:auto; }
+        .msg .bubble{ padding:12px 16px; border-radius:18px; line-height:1.7; font-size:14px; white-space:pre-wrap; word-break:break-word; text-align:left; color:#fff; }
+        .msg.bot .bubble{ background:linear-gradient(145deg,var(--prime)55,rgba(20,20,60,.75)); border:1px solid var(--prime); border-bottom-left-radius:6px; box-shadow:0 6px 20px rgba(0,0,0,.25); }
+        .msg.user .bubble{ background:linear-gradient(145deg,rgba(34,197,94,.35),rgba(20,184,166,.3)); border:1px solid rgba(52,211,153,.35); border-bottom-right-radius:6px; }
+        .msg .copy{ font-size:11px; color:rgba(255,255,255,.5); cursor:pointer; margin-top:5px; user-select:none; opacity:0; transition:.2s; }
+        .msg:hover .copy{ opacity:1 } .msg .copy:hover{ color:#a5f3fc }
+        .cursor{ display:inline-block; width:2px; height:16px; background:#22d3ee; margin-left:2px; animation:blink 0.9s infinite; vertical-align:middle; }
+        @keyframes blink{ 0%,50%{opacity:1} 50.01%,100%{opacity:0} }
+        .quick{ padding:12px 18px; display:flex; gap:10px; flex-wrap:wrap; border-top:1px solid rgba(255,255,255,.1); }
+        .quick button{ padding:7px 14px; border:1px solid var(--prime); background:var(--prime)22; border-radius:20px; cursor:pointer; font-size:12px; color:#d8d0ff; transition:.25s; }
+        .quick button:hover{ border-color:var(--prime2); color:#fff; background:var(--prime2)33; transform:translateY(-2px); box-shadow:0 6px 16px rgba(34,211,238,.25); }
+        .chat-input{ display:flex; padding:14px 18px; border-top:1px solid rgba(255,255,255,.1); align-items:center; }
+        .chat-input .mic{ width:46px;height:46px; border:none; border-radius:14px; cursor:pointer; font-size:19px; margin-right:12px; background:linear-gradient(135deg,var(--prime),var(--prime2)); transition:.25s; color:#fff; box-shadow:0 6px 18px rgba(124,58,237,.35); }
+        .chat-input .mic:hover{ transform:scale(1.06) } .chat-input .mic.listening{ background:#ef4444; animation:pulse2 1s infinite; }
+        .chat-input input{ flex:1; padding:13px 16px; border:1px solid rgba(255,255,255,.18); border-radius:14px; outline:none; font-size:14px; color:#fff; background:rgba(255,255,255,.07); transition:.3s; }
+        .chat-input input::placeholder{ color:rgba(255,255,255,.4) } .chat-input input:focus{ border-color:var(--prime2); box-shadow:0 0 0 3px rgba(34,211,238,.2); }
+        .chat-input .send-btn{ margin-left:12px; padding:13px 26px; border:none; border-radius:14px; cursor:pointer; font-size:14px; font-weight:700; letter-spacing:2px; color:#fff; background:linear-gradient(135deg,var(--prime),var(--prime2),var(--prime3)); background-size:220% 220%; animation:gradMove 6s ease infinite; box-shadow:0 8px 24px rgba(124,58,237,.45); transition:transform .15s; display:flex; align-items:center; gap:6px; }
+        .chat-input .send-btn:active{ transform:scale(.95) } .chat-input .send-btn:disabled{ filter:saturate(.3); cursor:not-allowed } .chat-input .send-btn:not(:disabled):hover{ transform:translateY(-2px) }
+        @media(max-width:720px){ .sidebar{display:none} }
+        .body-fade{ position:absolute; left:0;right:0; height:40px; pointer-events:none; z-index:3; }
+        .body-fade.top{ top:0; background:linear-gradient(rgba(13,7,34,.4),transparent) } .body-fade.bottom{ bottom:0; background:linear-gradient(transparent,rgba(13,7,34,.4)) }
+
+        /* ====== 皮肤弹窗 ====== */
+        .modal{ position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:100; display:none; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+        .modal.show{ display:flex }
+        .skin-panel{ width:360px; background:rgba(25,18,50,.95); border:1px solid rgba(255,255,255,.2); border-radius:20px; padding:22px; color:#fff; box-shadow:0 30px 80px rgba(0,0,0,.6); animation:cardIn .3s; }
+        .skin-panel h3{ font-size:16px; margin-bottom:6px }
+        .skin-panel .sub{ font-size:12px; color:#aaa3d0; margin-bottom:16px }
+        .skin-panel .row{ margin-bottom:18px }
+        .skin-panel .row>label{ display:block; font-size:13px; color:#cfc9f0; margin-bottom:10px }
+        .theme-grid{ display:flex; gap:10px; flex-wrap:wrap }
+        .theme-chip{ width:56px; height:40px; border-radius:10px; cursor:pointer; border:2px solid transparent; display:flex; align-items:center; justify-content:center; font-size:18px; transition:.2s }
+        .theme-chip:hover{ transform:scale(1.08) } .theme-chip.active{ border-color:#fff }
+        .bg-opt{ display:inline-flex; align-items:center; gap:8px; padding:8px 14px; margin:4px 6px 0 0; border-radius:12px; cursor:pointer; font-size:12px; background:rgba(255,255,255,.08); color:#e9e4ff; border:1px solid transparent; transition:.2s }
+        .bg-opt:hover{ background:rgba(255,255,255,.15) } .bg-opt.active{ border-color:var(--prime2); color:#fff }
+        .skin-panel .close{ margin-top:8px; padding:10px; width:100%; border:none; border-radius:12px; cursor:pointer; background:linear-gradient(135deg,var(--prime),var(--prime2)); color:#fff; font-size:13px }
+    </style>
+</head>
+<body>
+<video id="bgVideo" muted loop playsinline></video>
+<div class="videoShade"></div>
+<canvas id="stars"></canvas>
+<div class="orb b1"></div><div class="orb b2"></div><div class="orb b3"></div>
+<div class="app">
+    <div class="sidebar">
+        <div class="top"><h2>🗂️ 魔法会话簿</h2><button class="new-btn" onclick="newSession()">✦ 新建会话</button></div>
+        <div class="session-list" id="sessionList"></div>
+        <button class="theme-btn" onclick="toggleSkin()">🎨 换肤 / 背景</button>
+        <div class="hint">💡 每个会话记忆独立<br>刷新后历史仍在<br>✨ 支持语音对话</div>
+    </div>
+    <div class="main">
+        <div class="chat-header"><h1>📚 智能图书借阅小助手</h1><span class="status">在线</span></div>
+        <div class="chat-body" id="chatBody"></div>
+        <div class="quick" id="quickBar">
+            <button onclick="quickFill('我要借《书名》')">📖 借书</button>
+            <button onclick="quickFill('我要还《书名》')">↩️ 还书</button>
+            <button onclick="quickFill('帮我查一下我借了哪些书')">🔍 查询借阅</button>
+            <button onclick="quickFill('图书馆有哪些书可以借')">📚 图书目录</button>
+        </div>
+        <div class="chat-input">
+            <button class="mic" id="micBtn" title="语音输入">🎤</button>
+            <input id="input" placeholder="说点什么… Enter发送 | 🎤语音" autocomplete="off">
+            <button class="send-btn" id="sendBtn">✦ 发送</button>
+        </div>
+    </div>
+</div>
+
+<!-- 皮肤弹窗 -->
+<div class="modal" id="skinModal" onclick="if(event.target===this)toggleSkin()">
+    <div class="skin-panel">
+        <h3>🎨 魔法皮肤</h3>
+        <div class="sub">换一套主题配色，或让动漫世界在背景播放</div>
+        <div class="row">
+            <label>主题配色</label>
+            <div class="theme-grid">
+                <div class="theme-chip active" data-theme="purple" style="background:linear-gradient(135deg,#7c3aed,#06b6d4)" title="星辰紫" onclick="setSkinTheme('purple',this)">✨</div>
+                <div class="theme-chip" data-theme="ocean" style="background:linear-gradient(135deg,#0ea5e9,#22d3ee)" title="海洋青" onclick="setSkinTheme('ocean',this)">🌊</div>
+                <div class="theme-chip" data-theme="sakura" style="background:linear-gradient(135deg,#ec4899,#f472b6)" title="樱花粉" onclick="setSkinTheme('sakura',this)">🌸</div>
+                <div class="theme-chip" data-theme="forest" style="background:linear-gradient(135deg,#22c55e,#4ade80)" title="森林绿" onclick="setSkinTheme('forest',this)">🌲</div>
+            </div>
+        </div>
+        <div class="row">
+            <label>背景模式</label>
+            <div class="bg-opt active" data-bg="star" onclick="setBgMode('star',this)">✨ 星空</div>
+            <div class="bg-opt" data-bg="anime" onclick="setBgMode('anime',this)">🎬 动态背景</div>
+        </div>
+        <button class="close" onclick="toggleSkin()">完成</button>
+    </div>
+</div>
+
+<script>
+    /* ===== 主题 ===== */
+    function setSkinTheme(name,el){
+        document.body.setAttribute('data-theme', name==='purple'?'':'ocean');  // purple 用默认
+        if(name!=='purple') document.body.setAttribute('data-theme', name);
+        document.querySelectorAll('.theme-chip').forEach(c=>c.classList.remove('active'));
+        if(el) el.classList.add('active');
+        localStorage.setItem('lib_theme', name);
+    }
+    function loadTheme(){ const t=localStorage.getItem('lib_theme')||'purple'; setSkinTheme(t, document.querySelector(`.theme-chip[data-theme="${t}"]`)); }
+
+    /* ===== 背景: 动漫视频 / 星空 ===== */
+    const VIDEO_SRC='/videos/anime.mp4';   // 放 src/main/resources/static/videos/anime.mp4
+    const bgVideo=document.getElementById('bgVideo');
+    function setBgMode(mode,el){
+        document.querySelectorAll('.bg-opt').forEach(b=>b.classList.remove('active'));
+        if(el) el.classList.add('active');
+        if(mode==='anime'){ bgVideo.src=VIDEO_SRC; bgVideo.classList.add('on'); bgVideo.play().catch(()=>{ /* 无网络/无文件忽略 */ }); }
+        else { bgVideo.classList.remove('on'); bgVideo.pause(); }
+        localStorage.setItem('lib_bg', mode);
+    }
+    bgVideo.addEventListener('error',()=>{ bgVideo.classList.remove('on'); });
+
+    function loadBg(){ const m=localStorage.getItem('lib_bg')||'star'; setBgMode(m, document.querySelector(`.bg-opt[data-bg="${m}"]`)); }
+
+    function toggleSkin(){ document.getElementById('skinModal').classList.toggle('show'); }
+
+    /* ========== 粒子 ========== */
+    (function(){ const c=document.getElementById('stars'),x=c.getContext('2d');let w,h,parts=[];
+        function resize(){w=c.width=innerWidth;h=c.height=innerHeight;} resize(); addEventListener('resize',resize);
+        const N=120; for(let i=0;i<N;i++){parts.push({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.8+.3,s:Math.random()*.4+.1,tw:Math.random()*Math.PI*2});}
+        (function draw(){x.clearRect(0,0,w,h); for(const p of parts){p.tw+=.02;p.y-=p.s; if(p.y<-5){p.y=h+5;p.x=Math.random()*w;} const a=.3+Math.sin(p.tw)*.7;x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fillStyle=`rgba(255,255,255,${Math.max(a,0)})`;x.fill();} requestAnimationFrame(draw);})(); })();
+
+    const SESSION_KEY='library_sessions', ACTIVE_KEY='library_active';
+    let sessions=loadSessions(), activeId=null;
+    function loadSessions(){ try{return JSON.parse(localStorage.getItem(SESSION_KEY))||[];}catch(e){return [];} }
+    function saveSessions(){ localStorage.setItem(SESSION_KEY,JSON.stringify(sessions)); }
+    function genId(){ return (crypto.randomUUID?crypto.randomUUID():'c-'+Date.now()+'-'+Math.random().toString(36).slice(2)); }
+    function initActive(){ if(!sessions.length){ sessions.push({id:genId(),title:'新会话',messages:[],updatedAt:Date.now()}); saveSessions(); } activeId=localStorage.getItem(ACTIVE_KEY)||sessions[sessions.length-1].id; localStorage.setItem(ACTIVE_KEY,activeId); }
+    function currentSession(){ let s=sessions.find(x=>x.id===activeId); if(!s){ s={id:genId(),title:'新会话',messages:[],updatedAt:Date.now()}; sessions.push(s); activeId=s.id; saveSessions(); localStorage.setItem(ACTIVE_KEY,activeId); } return s; }
+
+    const chatBody=document.getElementById('chatBody'), input=document.getElementById('input'), sendBtn=document.getElementById('sendBtn');
+    function renderSessionList(){ const list=document.getElementById('sessionList'); list.innerHTML='';
+        sessions.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).forEach(s=>{
+            const item=document.createElement('div'); item.className='session-item'+(s.id===activeId?' active':'');
+            const t=document.createElement('span'); t.className='title'; t.textContent=s.title||'新会话';
+            t.onclick=()=>{activeId=s.id;localStorage.setItem(ACTIVE_KEY,activeId);renderAll();};
+            const d=document.createElement('button'); d.className='del'; d.textContent='✕';
+            d.onclick=(e)=>{e.stopPropagation();removeSession(s.id);};
+            item.appendChild(t); item.appendChild(d); list.appendChild(item); }); }
+    function renderChat(){ chatBody.innerHTML=''; const s=currentSession();
+        if(!s.messages.length){ appendMsg('✨ 你好,我是魔法图书借阅小助手。点左下角 🎨 换肤、切动漫背景！','bot',false); }
+        else{ s.messages.forEach(m=>appendMsg(m.text,m.role,false)); }
+        const wt=document.createElement('div');wt.className='body-fade top';const wb=document.createElement('div');wb.className='body-fade bottom';
+        chatBody.appendChild(wt);chatBody.appendChild(wb);chatBody.scrollTop=chatBody.scrollHeight; }
+    function renderAll(){ renderSessionList(); renderChat(); }
+    function appendMsg(text,who,persist=true){
+        const wrap=document.createElement('div'); wrap.className='msg '+who;
+        const av=document.createElement('div'); av.className='avatar'; av.textContent=who==='bot'?'🤖':'👤';
+        const col=document.createElement('div'); col.className='col';
+        const bubble=document.createElement('div'); bubble.className='bubble'; bubble.textContent=text;
+        const copy=document.createElement('div'); copy.className='copy'; copy.textContent='📋 复制'; copy.onclick=()=>navigator.clipboard?.writeText(text);
+        col.appendChild(bubble); col.appendChild(copy);
+        if(who==='user'){ wrap.appendChild(col); wrap.appendChild(av); } else { wrap.appendChild(av); wrap.appendChild(col); }
+        chatBody.appendChild(wrap); chatBody.scrollTop=chatBody.scrollHeight;
+        if(persist){ const s=currentSession(); s.messages.push({role:who,text}); s.updatedAt=Date.now(); if(who==='user'&&(s.title==='新会话'||!s.title)){s.title=text.slice(0,12);} saveSessions(); renderSessionList(); }
+        return bubble; }
+    function quickFill(t){ input.value=t; input.focus(); }
+    function newSession(){ const s={id:genId(),title:'新会话',messages:[],updatedAt:Date.now()}; sessions.push(s); activeId=s.id; localStorage.setItem(ACTIVE_KEY,activeId); renderAll(); }
+    function removeSession(id){ sessions=sessions.filter(x=>x.id!==id); if(activeId===id){ activeId=sessions.length?sessions[sessions.length-1].id:(sessions.push({id:genId(),title:'新会话',messages:[],updatedAt:Date.now()}),sessions[sessions.length-1].id);} localStorage.setItem(ACTIVE_KEY,activeId); saveSessions(); renderAll(); }
+
+    async function send(){ const text=input.value.trim(); if(!text) return; input.value='';
+        appendMsg(text,'user'); const bubble=appendMsg('','bot',false);
+        const cursor=document.createElement('span');cursor.className='cursor';bubble.appendChild(cursor);
+        sendBtn.disabled=true;
+        try{
+            // 一次性拿完整回复（与后端 /api/chat 非流式一致，避开 SSE 逐字拼接）
+            const res = await fetch('/api/chat', {method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({message:text, conversationId:currentSession().id})});
+            const j = await res.json();
+            const reply = (j && j.reply) ? j.reply : '';
+            bubble.textContent = reply;
+            cursor.remove();
+            const s=currentSession(); s.messages.push({role:'bot',text:reply}); saveSessions(); renderSessionList(); speak(reply);
+        }catch(e){ cursor.remove(); bubble.textContent='网络错误,请重试'; }
+        finally{ sendBtn.disabled=false; chatBody.scrollTop=chatBody.scrollHeight; } }
+
+    let rec=null; const micBtn=document.getElementById('micBtn');
+    function startVoice(){ if(!('webkitSpeechRecognition' in window)&&!('SpeechRecognition' in window)){ alert('请用 Chrome'); return; }
+        const SR=window.SpeechRecognition||window.webkitSpeechRecognition; rec=new SR(); rec.lang='zh-CN'; rec.interimResults=true; rec.continuous=true;
+        rec.onresult=e=>{ let t=''; for(let i=0;i<e.results.length;i++){t+=e.results[i][0].transcript;} input.value=t; };
+        rec.onend=()=>micBtn.classList.remove('listening'); rec.onerror=()=>micBtn.classList.remove('listening'); rec.start(); micBtn.classList.add('listening'); }
+    micBtn.addEventListener('click',()=>{ if(rec&&micBtn.classList.contains('listening')){ rec.stop(); micBtn.classList.remove('listening'); } else { startVoice(); } });
+    function speak(t){ if('speechSynthesis' in window){ const u=new SpeechSynthesisUtterance(t); u.lang='zh-CN'; speechSynthesis.cancel(); speechSynthesis.speak(u); } }
+    sendBtn.addEventListener('click',send);
+    input.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();} });
+
+    loadTheme(); loadBg(); initActive(); renderAll();
+</script>
+</body>
+</html>
