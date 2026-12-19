@@ -11,9 +11,9 @@
     </parent>
 
     <groupId>cn.edu.gdc</groupId>
-    <artifactId>wangshijie20232033205_library</artifactId>
+    <artifactId>library-assistant</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>wangshijie20232033205_library</name>
+    <name>library-assistant</name>
     <description>智能图书借阅小助手</description>
 
     <properties>
